@@ -177,7 +177,7 @@ const dupRow = ([t, ...m]) => `<li class="row"><span class="d" style="background
 const dupNote = t => names(t).map(s => [s, dupOf(s)]).filter(x => x[1]).slice(0, 3).map(([s, r]) => `<button class="warn" data-q="${E(s)}">「${E(s)}」は${new Set(r.map(t => t.o)).size}局にあります。ほかの場所を見る</button>`).join('');
 /* 2局間の道路距離。roads.bin は i<j の順に [通常km×10, 分, 有料道路なしkm×10, 分]、続けて冬に変わる組 [i, j, km×10, 分] */
 let RD = null;
-const loadRoads = () => { if (RD) return; RD = 'wait'; fetch('roads.bin?v=21').then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => { const v = new Uint16Array(b), n = v[0], m = n * (n - 1) / 2; RD = { v, n, w: new Map() }; for (let k = 4 + m * 4; k < v.length; k += 4) RD.w.set(v[k] * n + v[k + 1], [v[k + 2], v[k + 3]]); if (sel.length == 2) list(); }).catch(() => { RD = null; const e = $('road'); if (e) e.textContent = '道路距離を読み込めませんでした。'; }); };
+const loadRoads = () => { if (RD) return; RD = 'wait'; fetch('roads.bin?v=22').then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => { const v = new Uint16Array(b), n = v[0], m = n * (n - 1) / 2; RD = { v, n, w: new Map() }; for (let k = 4 + m * 4; k < v.length; k += 4) RD.w.set(v[k] * n + v[k + 1], [v[k + 2], v[k + 3]]); if (sel.length == 2) list(); }).catch(() => { RD = null; const e = $('road'); if (e) e.textContent = '道路距離を読み込めませんでした。'; }); };
 const mins = m => m < 60 ? `約${Math.max(m, 1)}分` : `約${Math.floor(m / 60)}時間${m % 60 ? m % 60 + '分' : ''}`, kms = k => (k / 10).toLocaleString('ja', { minimumFractionDigits: 1 }) + 'km';
 function road() {
   const [a, b] = sel.map(n => by[n]), i = Math.min(a.id, b.id), j = Math.max(a.id, b.id);
@@ -202,12 +202,14 @@ const grp = k => O.filter(o => REG.includes(k) ? o.reg == k : head2(o).includes(
 /* 選択がボタンの組み合わせだけでできているときの呼び名 */
 const label = () => { for (const d of [dk, other(dk)]) { const on = onKeys(d); if (on.length && new Set(on.flatMap(grp)).size == sel.length) return on.join('・') + (d == 'zip' ? 'で始まる' : 'の'); } return ''; };
 const cmpRows = () => { const f = COL[by1][1], r = cmp == 'sel' ? O.filter(o => sel.includes(o.name)) : [...O]; return r.sort((x, y) => (by1 == 'name' ? x.name.localeCompare(y.name, 'ja') : f(x) - f(y)) * (desc ? -1 : 1) || x.id - y.id); };
+/* 一覧・番号・振興局の切り替え。検索中のほかは、いつも先頭に出す */
+const kind = () => `<div class="kind" role="group" aria-label="表示の切り替え">${[['list', '一覧'], ['zip', '郵便番号の上2桁'], ['reg', '振興局']].map(([k, t]) => `<button data-k="${k}" aria-pressed="${(cmp ? dk : 'list') == k}">${t}</button>`).join('')}</div>`;
 function table() {
   const r = cmpRows(), all = r.reduce((s, o) => [s[0] + o.hh, s[1] + o.km2], [0, 0]);
   $('ttl').textContent = '局の比較表'; const on = onKeys(dk), lb = cmp == 'sel' && label(); say(lb ? `${lb}${r.length}局を地図で選んでいます。` : `${cmp == 'sel' ? '選んだ' : ''}${r.length}局。項目名を押すと並べ替えます。`);
-  return `<div class="kind" role="group" aria-label="まとめ方">${[['zip', '郵便番号の上2桁'], ['reg', '振興局']].map(([k, t]) => `<button data-k="${k}" aria-pressed="${dk == k}">${t}</button>`).join('')}</div>`
+  return kind()
     + `<div class="dig" role="group" aria-label="${dk == 'zip' ? '郵便番号の上2桁' : '振興局'}で地図の局を選ぶ">${['', ...keys(dk)].map(k => `<button data-h="${k || 'all'}" aria-pressed="${k ? on.includes(k) : !sel.length}">${k || 'すべて'}</button>`).join('')}</div>`
-    + `<div class="tools"><button class="pill" data-a="back">一覧に戻る</button>${sel.length ? `<button class="pill" data-a="${cmp == 'sel' ? 'cmp' : 'cmps'}">${cmp == 'sel' ? `全${O.length}局を表示` : `選んだ${sel.length}局だけ`}</button>` : ''}<button class="pill" data-a="tcsv">表をコピー（CSV）</button></div>`
+    + `<div class="tools">${sel.length ? `<button class="pill" data-a="${cmp == 'sel' ? 'cmp' : 'cmps'}">${cmp == 'sel' ? `全${O.length}局を表示` : `選んだ${sel.length}局だけ`}</button>` : ''}<button class="pill" data-a="tcsv">表をコピー（CSV）</button></div>`
     + `<table class="cmp"><thead><tr>${Object.entries(COL).filter(([k]) => k != other(dk)).map(([k, [t]]) => `<th scope="col"${by1 == k ? ` aria-sort="${desc ? 'descending' : 'ascending'}"` : ''}><button data-s="${k}">${t}${k == 'zip' ? '<small>上2桁</small>' : k == 'km2' ? '<small>km²</small>' : k == 'den' ? '<small>/km²</small>' : ''}<i>${by1 == k ? desc ? '▼' : '▲' : ''}</i></button></th>`).join('')}</tr></thead><tbody>${r.map((o, i) => `<tr${sel.includes(o.name) ? ' class="on"' : ''}><th scope="row"><button data-c="${E(o.name)}"><small>${i + 1}</small>${E(o.name)}</button></th><td>${dk == 'zip' ? head2(o).join('<br>') : `<span class="rg">${o.reg}</span>`}</td><td>${n0(o.hh)}</td><td>${n1(o.km2)}</td><td>${n1(o.hh / o.km2)}</td></tr>`).join('')}</tbody>`
     + `<tfoot><tr><th scope="row">合計</th><td></td><td>${n0(all[0])}</td><td>${n1(all[1])}</td><td>${n1(all[0] / all[1])}</td></tr></tfoot></table><p class="s">世帯数は2025年国勢調査をもとに計算。面積は集配エリアの面積で、湖などの水面を含むことがあります。振興局は、局の所在地で分けています。</p>`;
 }
@@ -221,11 +223,11 @@ function list() {
   } else if (cmp) h = table(); else if (sel.length) {
     const r = now(), zc = new Set(r.map(t => t.code)).size, hh = sel.reduce((s, n) => s + by[n].hh, 0), o = by[sel[0]];
     $('ttl').textContent = sel.length < 3 ? sel.map(n => n + '郵便局').join('、') : `${sel[0]}ほか${sel.length - 1}局`; say(sel.length == 1 ? '配達エリア（世帯数は2025年国勢調査をもとに計算）' : `郵便番号${n0(zc)}件・約${n0(hh)}世帯（2025年国勢調査）`);
-    h = (pin ? `<ul>${townRow(pin)}</ul>${dupNote(pin)}` : '') + (sel.length == 1 ? `<div class="hero">${shape(o)}<div><p>受持郵便番号</p><ul class="codes">${o.codes.map(k => `<li>${mask(k)}</li>`).join('')}</ul>${o.ex ? `<p class="ex">他局が受け持つ番号を除く：${E(o.ex)}</p>` : ''}<p class="hh"><b>${n0(o.hh)}</b> 世帯</p><p>${o.parent != o.name ? `管轄 ${E(o.parent)}郵便局・` : ''}${E(o.cities.slice(0, 3).map(short).join('、'))}${o.cities.length > 3 ? 'ほか' : ''}・町域${n0(r.length)}件</p></div></div>` : `${sel.length == 2 ? road() : ''}<ul>${sel.map(n => offRow(by[n], 1)).join('')}</ul>`)
+    h = kind() + (pin ? `<ul>${townRow(pin)}</ul>${dupNote(pin)}` : '') + (sel.length == 1 ? `<div class="hero">${shape(o)}<div><p>受持郵便番号</p><ul class="codes">${o.codes.map(k => `<li>${mask(k)}</li>`).join('')}</ul>${o.ex ? `<p class="ex">他局が受け持つ番号を除く：${E(o.ex)}</p>` : ''}<p class="hh"><b>${n0(o.hh)}</b> 世帯</p><p>${o.parent != o.name ? `管轄 ${E(o.parent)}郵便局・` : ''}${E(o.cities.slice(0, 3).map(short).join('、'))}${o.cities.length > 3 ? 'ほか' : ''}・町域${n0(r.length)}件</p></div></div>` : `${sel.length == 2 ? road() : ''}<ul>${sel.map(n => offRow(by[n], 1)).join('')}</ul>`)
       + `<div class="tools">${sel.length == 1 ? '<button class="pill" data-a="pin">局の場所を見る</button>' : ''}${sel.length > 1 ? '<button class="pill" data-a="cmps">局を比べる</button>' : ''}<button class="pill" data-a="clear">選択をすべて外す</button><button class="pill" data-a="csv">一覧をコピー（CSV）</button></div><div class="g"><h2>町域</h2></div>${many(r.filter(t => t != pin))}`;
   } else {
     $('ttl').textContent = '北海道 集配エリアマップ'; say(`集配局${O.length}局、郵便番号${n0(new Set(T.map(t => t.code)).size)}件`);
-    const ps = Object.keys(P); h = `<div class="tools"><button class="pill" data-a="cmp">局の比較表を開く</button></div><div class="g"><h2>単独で受け持つ郵便局</h2></div><ul>${ps.filter(p => P[p].length == 1).map(p => offRow(P[p][0])).join('')}</ul>` + ps.filter(p => P[p].length > 1).map(p => `<div class="g"><h2>${E(p)}郵便局の管轄</h2><button class="link" data-p="${E(p)}">${P[p].length}局をまとめて選ぶ</button></div><ul>${P[p].map(o => offRow(o)).join('')}</ul>`).join('');
+    const ps = Object.keys(P); h = kind() + `<div class="g"><h2>単独で受け持つ郵便局</h2></div><ul>${ps.filter(p => P[p].length == 1).map(p => offRow(P[p][0])).join('')}</ul>` + ps.filter(p => P[p].length > 1).map(p => `<div class="g"><h2>${E(p)}郵便局の管轄</h2><button class="link" data-p="${E(p)}">${P[p].length}局をまとめて選ぶ</button></div><ul>${P[p].map(o => offRow(o)).join('')}</ul>`).join('');
   }
   $('list').innerHTML = h;
 }
@@ -240,7 +242,8 @@ $('list').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
   const top = () => { list(); $('body').scrollTop = 0; };
   if (s.s) { if (by1 == s.s) desc ^= 1; else { by1 = s.s; desc = ['name', 'zip', 'reg'].includes(s.s) ? 0 : 1; } list(); $('list').querySelector(`[data-s=${s.s}]`).focus({ preventScroll: true }); }
-  else if (s.k) { if (by1 == other(s.k)) { by1 = s.k; desc = 0; } dk = s.k; list(); $('list').querySelector(`[data-k=${s.k}]`).focus({ preventScroll: true }); }
+  else if (s.k == 'list') { cmp = null; top(); if (!snap) sheetTo(1); $('list').querySelector('[data-k=list]').focus({ preventScroll: true }); }
+  else if (s.k) { const open = !cmp; if (open) { cmp = sel.length > 1 ? 'sel' : 'all'; if (!snap) sheetTo(1); } if (by1 == other(s.k)) { by1 = s.k; desc = 0; } dk = s.k; if (open) top(); else list(); $('list').querySelector(`[data-k=${s.k}]`).focus({ preventScroll: true }); }
   else if (s.h) {
     const g = s.h == 'all' ? [] : grp(s.h), add = g.length && !onKeys(dk).includes(s.h); pin = null;
     hit = g.length ? hit.filter(k => k != s.h) : [];
@@ -252,7 +255,7 @@ $('list').onclick = e => {
     cmp = sel.length ? 'sel' : 'all'; if (add) sheetTo(1); list(); $('body').scrollTop = 0; sync(); if (add) show(); $('list').querySelector(`[data-h="${s.h}"]`).focus({ preventScroll: true }); }
   else if (s.c) { pin = null; if (!sel.includes(s.c)) sel.push(s.c); sheetTo(1); upd(); go([[by[s.c].b[0], by[s.c].b[1]], [by[s.c].b[2], by[s.c].b[3]]]); }
   else if (s.q) { $('q').value = s.q; lim = 80; top(); sheetTo(2); }
-  else if (s.a == 'cmp' || s.a == 'cmps') { cmp = s.a == 'cmp' ? 'all' : 'sel'; top(); sheetTo(2); } else if (s.a == 'back') { cmp = null; top(); sheetTo(1); }
+  else if (s.a == 'cmp' || s.a == 'cmps') { cmp = s.a == 'cmp' ? 'all' : 'sel'; top(); sheetTo(2); }
   else if (s.a == 'tcsv') copy(b, '集配局,管轄局,振興局,郵便番号上2桁,世帯数2025年国勢調査,面積km2,世帯密度（世帯/km2）\n' + cmpRows().map(o => [o.name, o.parent, o.reg, head2(o).join('・'), o.hh, o.km2, (o.hh / o.km2).toFixed(2)].map(cell).join(',')).join('\n'));
   else if (s.o) { if (sel.includes(s.o) && !$('q').value) { const v = by[s.o].b; go([[v[0], v[1]], [v[2], v[3]]]); } else { $('q').value = ''; if (!sel.includes(s.o)) sel.push(s.o); pin = null; sheetTo(1); upd(); show(); } }
   else if (s.x) toggle(s.x); else if (s.p) { sel = P[s.p].map(o => o.name); pin = null; sheetTo(1); upd(); show(); } else if (s.t) pick(T[s.t]);
@@ -267,7 +270,7 @@ const text = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.st
 const paintAreas = j => { for (const f of j.features) { const o = O[f.id]; if (!o) { f.properties.cl = '#b3b8b5'; f.properties.cd = '#4a5053'; continue; } f.properties.cl = HL[o.hue][o.tint]; f.properties.cd = HD[o.hue][o.tint]; } areas = j; };
 sheetTo(1);
 try {
-  const [a, b, c] = await Promise.all(['offices.json?v=21', 'areas-lite.json?v=21', 'towns.csv?v=21'].map(text));
+  const [a, b, c] = await Promise.all(['offices.json?v=22', 'areas-lite.json?v=22', 'towns.csv?v=22'].map(text));
   O = JSON.parse(a); for (const o of O) { by[o.name] = o; (P[o.parent] ||= []).push(o); o.t = []; }
   for (const p in P) P[p].sort((x, y) => (y.name == p) - (x.name == p));
   paintAreas(JSON.parse(b));
@@ -292,7 +295,7 @@ try {
     const n = (!deep && at('s-ext')?.o) || at('a-fill')?.o; if (n) { if (deep && sel.includes(n)) return; toggle(n); }
   });
   } else {
-    const { flat } = await import('./flat.js?v=21');
+    const { flat } = await import('./flat.js?v=22');
     map = flat('map', { state: () => ({ base, sel, areas, dark: dark(), selected: selData(), zips: zipData(), pins: pinData(), pin: pin?.code }) });
     $('tilt').hidden = true;
     map.on('office', toggle); map.on('pin', tapPin); map.on('town', c => { const r = T.find(x => x.code == c); if (r) pick(r, 0); });
